@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PWD Double Road — Plaza Register</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --bg: #0E2A4A;
+    --bg-2: #0B233D;
+    --panel: #123B63;
+    --panel-2: #0F3355;
+    --line: #BFDBFE;
+    --line-dim: rgba(191,219,254,0.38);
+    --line-faint: rgba(191,219,254,0.14);
+    --paper: #F4F7FB;
+    --paper-dim: #DCE6F2;
+    --ink: #0E2A4A;
+    --road: #2B2F33;
+    --road-dark: #1E2124;
+    --lane: #F5C542;
+    --stamp: #B5432D;
+    --stamp-dark: #8F331F;
+    --danger: #E4572E;
+    --ok: #4FB477;
+    --font-display: 'Space Grotesk', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--line-faint) 1px, transparent 1px) 0 0/38px 38px,
+      linear-gradient(90deg, var(--line-faint) 1px, transparent 1px) 0 0/38px 38px,
+      var(--bg);
+    color:var(--line);
+    font-family:var(--font-mono);
+    min-height:100vh;
+    padding-bottom:60px;
+  }
+  a{color:inherit;}
+
+  /* ---------- Header / title block ---------- */
+  header{
+    border-bottom:2px solid var(--line-dim);
+    padding:22px 24px 16px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:14px;
+  }
+  .title-wrap h1{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:26px;
+    letter-spacing:0.3px;
+    margin:0 0 4px;
+    color:#fff;
+  }
+  .title-wrap .sub{
+    font-size:12px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--line-dim);
+  }
+  .title-meta{
+    display:flex;
+    gap:18px;
+    font-size:11px;
+    letter-spacing:0.5px;
+    color:var(--line-dim);
+    align-items:center;
+  }
+  .title-meta .field{display:flex;flex-direction:column;gap:2px;}
+  .title-meta .field b{color:var(--line);font-size:12px;letter-spacing:0.3px;}
+  .status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--danger);}
+  .status-dot.ok{background:var(--ok);}
+  .btn-ghost{
+    background:transparent;
+    border:1px solid var(--line-dim);
+    color:var(--line);
+    font-family:var(--font-mono);
+    font-size:12px;
+    padding:7px 12px;
+    border-radius:3px;
+    cursor:pointer;
+    letter-spacing:0.3px;
+  }
+  .btn-ghost:hover{border-color:var(--line);background:rgba(191,219,254,0.06);}
+
+  /* ---------- Legend / summary strip ---------- */
+  .summary-strip{
+    display:flex;
+    gap:26px;
+    flex-wrap:wrap;
+    padding:12px 24px;
+    font-size:11px;
+    color:var(--line-dim);
+    letter-spacing:0.3px;
+    border-bottom:1px solid var(--line-faint);
+  }
+  .summary-strip b{color:var(--line);}
+  .legend-chip{display:inline-flex;align-items:center;gap:6px;}
+  .legend-swatch{width:12px;height:12px;border-radius:2px;display:inline-block;}
+  .legend-swatch.filled{background:var(--paper);border:1px solid var(--line);}
+  .legend-swatch.empty{border:1.5px dashed var(--line-dim);}
+
+  /* ---------- Road panel ---------- */
+  main{padding:26px 24px 10px;}
+  .road-panel{
+    background:var(--panel);
+    border:1px solid var(--line-dim);
+    border-radius:6px;
+    padding:22px 18px 26px;
+    overflow-x:auto;
+  }
+  .row-label{
+    font-size:11px;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    color:var(--line-dim);
+    margin:0 0 8px 4px;
+    display:flex;
+    justify-content:space-between;
+    padding-right:8px;
+  }
+  .row-track{
+    display:flex;
+    align-items:stretch;
+    min-width:min-content;
+  }
+
+  .gap{
+    width:16px;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    position:relative;
+  }
+  .gap::before{
+    content:"";
+    width:1px;
+    height:60%;
+    background:var(--line-faint);
+  }
+  .gap .plus{
+    position:absolute;
+    width:20px;height:20px;
+    border-radius:50%;
+    border:1.5px dashed var(--line-dim);
+    display:flex;align-items:center;justify-content:center;
+    font-size:13px;
+    color:var(--line-dim);
+    background:var(--panel);
+    opacity:0;
+    transform:scale(0.7);
+    transition:opacity .12s, transform .12s;
+  }
+  .gap:hover .plus, .gap.drag-over .plus{
+    opacity:1;
+    transform:scale(1);
+    color:var(--paper);
+    border-color:var(--paper);
+  }
+  .gap.drag-over{width:34px;}
+  .gap.drag-over::before{background:var(--lane);}
+
+  .block-wrap{
+    flex-shrink:0;
+    position:relative;
+    width:104px;
+  }
+  .block{
+    width:104px;
+    height:126px;
+    border-radius:4px;
+    position:relative;
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    justify-content:flex-end;
+    padding:8px;
+    transition:transform .1s;
+    user-select:none;
+  }
+  .block:active{transform:scale(0.97);}
+  .block.empty{
+    border:1.5px dashed var(--line-dim);
+    background:transparent;
+  }
+  .block.empty .plot-plus{
+    position:absolute;
+    top:0;left:0;right:0;bottom:0;
+    display:flex;align-items:center;justify-content:center;
+    font-size:22px;
+    color:var(--line-faint);
+  }
+  .block.filled{
+    background:var(--paper);
+    border:1px solid var(--line);
+    color:var(--ink);
+    box-shadow:0 3px 0 rgba(0,0,0,0.18);
+  }
+  .block.filled .plot-label{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:13px;
+    line-height:1.2;
+    color:var(--ink);
+  }
+  .block.filled .plot-tenant{
+    font-size:10.5px;
+    color:#43607e;
+    margin-top:2px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .stamp{
+    position:absolute;
+    top:6px;right:6px;
+    font-size:8.5px;
+    letter-spacing:0.5px;
+    padding:2px 5px;
+    border-radius:2px;
+    font-weight:600;
+    color:#fff;
+  }
+  .stamp.for-sale{background:var(--stamp);}
+  .stamp.for-rent{background:#3D6A9E;}
+  .stamp.occupied{background:var(--ok);}
+  .del-btn{
+    position:absolute;
+    top:-8px;right:-8px;
+    width:20px;height:20px;
+    border-radius:50%;
+    background:var(--danger);
+    color:#fff;
+    border:2px solid var(--bg);
+    font-size:12px;
+    line-height:1;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+    opacity:0;
+    transition:opacity .12s;
+  }
+  .block-wrap:hover .del-btn{opacity:1;}
+
+  /* ---------- Road divider ---------- */
+  .road{
+    position:relative;
+    height:56px;
+    margin:6px 0;
+    background:repeating-linear-gradient(90deg, var(--road) 0 40px, var(--road-dark) 40px 80px);
+    border-radius:3px;
+    overflow:hidden;
+  }
+  .road::before{
+    content:"";
+    position:absolute;
+    top:50%;left:0;right:0;
+    height:0;
+    border-top:3px dashed var(--lane);
+    transform:translateY(-50%);
+    opacity:0.85;
+  }
+  .road .road-tag{
+    position:absolute;
+    left:14px;top:50%;
+    transform:translateY(-50%);
+    background:var(--road-dark);
+    color:var(--lane);
+    font-size:10px;
+    letter-spacing:1.5px;
+    padding:3px 8px;
+    border-radius:2px;
+    text-transform:uppercase;
+  }
+
+  /* ---------- Modal ---------- */
+  .modal-overlay{
+    position:fixed;inset:0;
+    background:rgba(6,16,29,0.72);
+    display:none;
+    align-items:center;justify-content:center;
+    z-index:100;
+    padding:20px;
+  }
+  .modal-overlay.open{display:flex;}
+  .modal{
+    background:var(--paper);
+    color:var(--ink);
+    width:100%;
+    max-width:560px;
+    max-height:88vh;
+    overflow-y:auto;
+    border-radius:6px;
+    padding:26px 26px 22px;
+    font-family:var(--font-mono);
+  }
+  .modal h2{
+    font-family:var(--font-display);
+    font-size:19px;
+    margin:0 0 2px;
+  }
+  .modal .modal-sub{font-size:11px;color:#5a7290;letter-spacing:0.5px;margin-bottom:18px;text-transform:uppercase;}
+  .field-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;}
+  .field-grid .full{grid-column:1/-1;}
+  .field label{display:block;font-size:10.5px;letter-spacing:0.6px;text-transform:uppercase;color:#5a7290;margin-bottom:4px;}
+  .field input, .field textarea{
+    width:100%;
+    border:1px solid #C7D6E8;
+    background:#fff;
+    color:var(--ink);
+    border-radius:3px;
+    padding:8px 9px;
+    font-family:var(--font-mono);
+    font-size:13px;
+  }
+  .field textarea{resize:vertical;min-height:56px;}
+  .field input:focus, .field textarea:focus{outline:2px solid #3D6A9E;outline-offset:0;}
+  .photo-preview{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+  .photo-preview img{width:64px;height:64px;object-fit:cover;border-radius:3px;border:1px solid #C7D6E8;}
+  .modal-actions{display:flex;justify-content:space-between;align-items:center;margin-top:22px;gap:10px;flex-wrap:wrap;}
+  .modal-actions .left{display:flex;gap:8px;}
+  .btn{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    padding:9px 16px;
+    border-radius:3px;
+    border:1px solid transparent;
+    cursor:pointer;
+    letter-spacing:0.3px;
+  }
+  .btn-primary{background:var(--ink);color:#fff;}
+  .btn-primary:hover{background:#123B63;}
+  .btn-danger{background:transparent;color:var(--danger);border-color:var(--danger);}
+  .btn-danger:hover{background:rgba(228,87,46,0.08);}
+  .btn-plain{background:transparent;color:#5a7290;border-color:#C7D6E8;}
+  .btn-plain:hover{background:#eef3f9;}
+  .close-x{
+    position:absolute;top:16px;right:18px;
+    background:none;border:none;font-size:18px;color:#5a7290;cursor:pointer;
+  }
+  .modal{position:relative;}
+
+  /* ---------- Setup overlay ---------- */
+  .setup-overlay{
+    position:fixed;inset:0;
+    background:var(--bg);
+    z-index:200;
+    display:none;
+    align-items:center;justify-content:center;
+    padding:24px;
+  }
+  .setup-overlay.open{display:flex;}
+  .setup-card{
+    max-width:640px;width:100%;
+    background:var(--panel);
+    border:1px solid var(--line-dim);
+    border-radius:6px;
+    padding:30px 30px 26px;
+  }
+  .setup-card h2{font-family:var(--font-display);color:#fff;margin-top:0;}
+  .setup-card p{font-size:12.5px;line-height:1.6;color:var(--line-dim);}
+  .setup-card label{display:block;font-size:11px;letter-spacing:0.5px;text-transform:uppercase;color:var(--line-dim);margin:14px 0 5px;}
+  .setup-card input{
+    width:100%;background:var(--bg-2);border:1px solid var(--line-dim);color:var(--line);
+    padding:9px 10px;border-radius:3px;font-family:var(--font-mono);font-size:13px;
+  }
+  .setup-card pre{
+    background:var(--bg-2);
+    border:1px solid var(--line-faint);
+    border-radius:4px;
+    padding:12px;
+    font-size:11px;
+    line-height:1.5;
+    color:var(--line);
+    overflow-x:auto;
+    max-height:220px;
+    margin-top:6px;
+  }
+  details{margin-top:16px;}
+  details summary{cursor:pointer;font-size:12px;color:var(--line-dim);letter-spacing:0.4px;}
+  .setup-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px;}
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    background:var(--ink);color:#fff;padding:10px 18px;border-radius:4px;
+    font-size:12.5px;z-index:300;opacity:0;pointer-events:none;transition:opacity .2s;
+  }
+  .toast.show{opacity:1;}
+
+  @media (max-width:640px){
+    .field-grid{grid-template-columns:1fr;}
+    header{padding:18px 16px 14px;}
+    main{padding:18px 16px 10px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-wrap">
+    <h1>PWD Double Road — Plaza Register</h1>
+    <div class="sub">Cadastral block ledger · left &amp; right frontage</div>
+  </div>
+  <div class="title-meta">
+    <div class="field"><span><span id="statusDot" class="status-dot"></span>Supabase</span><b id="statusText">not connected</b></div>
+    <div class="field"><span>Top row</span><b id="countTop">0 / 0</b></div>
+    <div class="field"><span>Bottom row</span><b id="countBottom">0 / 0</b></div>
+    <button class="btn-ghost" id="openSetupBtn">⚙ Connection</button>
+  </div>
+</header>
+
+<div class="summary-strip">
+  <span class="legend-chip"><span class="legend-swatch filled"></span> Filled plot — click for details</span>
+  <span class="legend-chip"><span class="legend-swatch empty"></span> Empty slot — click to add</span>
+  <span>Drag any block onto a gap (⊕) to move it — including to the start, the end, or across the road</span>
+</div>
+
+<main>
+  <div class="road-panel">
+    <div class="row-label"><span>Row A — Top frontage</span><span id="rowATotal">0 plots</span></div>
+    <div class="row-track" id="rowTop" data-side="top"></div>
+
+    <div class="road">
+      <span class="road-tag">PWD road</span>
+    </div>
+
+    <div class="row-label"><span>Row B — Bottom frontage</span><span id="rowBTotal">0 plots</span></div>
+    <div class="row-track" id="rowBottom" data-side="bottom"></div>
+  </div>
+</main>
+
+<!-- Detail / edit modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="close-x" id="modalClose">✕</button>
+    <h2 id="modalTitle">Plot details</h2>
+    <div class="modal-sub" id="modalSub">Row · position</div>
+    <div class="field-grid">
+      <div class="field full"><label>Label / plot no.</label><input id="f_label" placeholder="e.g. Plot 14"></div>
+      <div class="field"><label>Plot size</label><input id="f_plot_size" placeholder="e.g. 10 Marla"></div>
+      <div class="field"><label>Covered area</label><input id="f_covered_area" placeholder="e.g. 3200 sqft"></div>
+      <div class="field"><label>Value</label><input id="f_value" placeholder="e.g. PKR 3.2 Crore"></div>
+      <div class="field"><label>Asking price</label><input id="f_asking_price" placeholder="e.g. PKR 3.5 Crore"></div>
+      <div class="field"><label>Rent</label><input id="f_rent" placeholder="e.g. PKR 250,000/mo"></div>
+      <div class="field"><label>Floors</label><input id="f_floors" placeholder="e.g. G+2"></div>
+      <div class="field"><label>Tenant</label><input id="f_tenant" placeholder="e.g. Vacant / ABC Traders"></div>
+      <div class="field full"><label>Notes</label><textarea id="f_notes" placeholder="Any additional notes..."></textarea></div>
+      <div class="field full">
+        <label>Photos (one image URL per line)</label>
+        <textarea id="f_photos" placeholder="https://..."></textarea>
+        <div class="photo-preview" id="photoPreview"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <div class="left">
+        <button class="btn btn-danger" id="deleteBlockBtn">Delete slot</button>
+        <button class="btn btn-plain" id="clearBlockBtn">Make empty</button>
+      </div>
+      <button class="btn btn-primary" id="saveBlockBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Setup overlay -->
+<div class="setup-overlay" id="setupOverlay">
+  <div class="setup-card">
+    <h2>Connect to Supabase</h2>
+    <p>Enter your project URL and anon (public) key. These are only kept in memory for this browser session — nothing is written to local storage. To make the connection permanent, open this HTML file in a text editor and hard-code the values into the <code>CONFIG</code> object near the top of the &lt;script&gt; block.</p>
+    <label>Supabase URL</label>
+    <input id="cfgUrl" placeholder="https://xxxxxxxx.supabase.co">
+    <label>Supabase anon public key</label>
+    <input id="cfgKey" placeholder="eyJhbGciOi...">
+    <details>
+      <summary>Show table setup SQL (run once in the Supabase SQL editor)</summary>
+      <pre id="setupSql"></pre>
+    </details>
+    <div class="setup-actions">
+      <button class="btn btn-plain" id="setupCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="setupConnectBtn">Connect</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   CONFIG — replace these two placeholders to hard-code your
+   Supabase project, or leave as-is and use the Connection
+   panel in the app to enter them for the current session.
+   ========================================================= */
+const CONFIG = {
+  SUPABASE_URL: 'https://bgbalwfzteybkgidgrvc.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_K15OF8WOHZlkuWzD1Ww_iw_6Mwy-Mzw'
+};
+
+const SETUP_SQL = `create extension if not exists pgcrypto;
+
+create table if not exists plaza_blocks (
+  id uuid primary key default gen_random_uuid(),
+  side text not null check (side in ('top','bottom')),
+  position double precision not null,
+  filled boolean not null default false,
+  label text,
+  plot_size text,
+  covered_area text,
+  value text,
+  asking_price text,
+  rent text,
+  floors text,
+  tenant text,
+  notes text,
+  photos text[] default '{}',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists plaza_blocks_side_position_idx
+  on plaza_blocks(side, position);
+
+alter table plaza_blocks enable row level security;
+
+create policy "public read"   on plaza_blocks for select using (true);
+create policy "public insert" on plaza_blocks for insert with check (true);
+create policy "public update" on plaza_blocks for update using (true);
+create policy "public delete" on plaza_blocks for delete using (true);
+
+-- optional: enables live multi-device sync
+alter publication supabase_realtime add table plaza_blocks;`;
+
+document.getElementById('setupSql').textContent = SETUP_SQL;
+
+/* ---------------------------------------------------------
+   State
+   --------------------------------------------------------- */
+const state = {
+  client: null,
+  blocks: [],          // all rows from plaza_blocks
+  activeId: null,       // block currently open in modal
+  activeSide: null,     // side of a NEW block being created via a gap
+  dragId: null,
+  channel: null
+};
+
+const els = {
+  rowTop: document.getElementById('rowTop'),
+  rowBottom: document.getElementById('rowBottom'),
+  countTop: document.getElementById('countTop'),
+  countBottom: document.getElementById('countBottom'),
+  rowATotal: document.getElementById('rowATotal'),
+  rowBTotal: document.getElementById('rowBTotal'),
+  statusDot: document.getElementById('statusDot'),
+  statusText: document.getElementById('statusText'),
+  modalOverlay: document.getElementById('modalOverlay'),
+  modalTitle: document.getElementById('modalTitle'),
+  modalSub: document.getElementById('modalSub'),
+  photoPreview: document.getElementById('photoPreview'),
+  toast: document.getElementById('toast'),
+  setupOverlay: document.getElementById('setupOverlay')
+};
+
+const FIELD_IDS = ['label','plot_size','covered_area','value','asking_price','rent','floors','tenant','notes'];
+
+/* ---------------------------------------------------------
+   Toast helper
+   --------------------------------------------------------- */
+let toastTimer = null;
+function toast(msg, isError){
+  els.toast.textContent = msg;
+  els.toast.style.background = isError ? 'var(--danger)' : 'var(--ink)';
+  els.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> els.toast.classList.remove('show'), 2600);
+}
+
+/* ---------------------------------------------------------
+   Supabase connection
+   --------------------------------------------------------- */
+function isConfigured(){
+  return CONFIG.SUPABASE_URL && CONFIG.SUPABASE_URL !== 'YOUR_SUPABASE_URL' &&
+         CONFIG.SUPABASE_ANON_KEY && CONFIG.SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY';
+}
+
+async function initSupabase(){
+  if(!isConfigured()){
+    openSetup();
+    return;
+  }
+  try{
+    state.client = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+    await loadBlocks();
+    subscribeRealtime();
+    els.statusDot.classList.add('ok');
+    els.statusText.textContent = 'connected';
+  }catch(err){
+    console.error(err);
+    els.statusDot.classList.remove('ok');
+    els.statusText.textContent = 'error';
+    toast('Could not connect to Supabase — check the URL/key.', true);
+  }
+}
+
+function subscribeRealtime(){
+  if(state.channel) state.client.removeChannel(state.channel);
+  state.channel = state.client
+    .channel('plaza_blocks_changes')
+    .on('postgres_changes', { event:'*', schema:'public', table:'plaza_blocks' }, () => {
+      loadBlocks();
+    })
+    .subscribe();
+}
+
+async function loadBlocks(){
+  const { data, error } = await state.client
+    .from('plaza_blocks')
+    .select('*')
+    .order('side', { ascending:true })
+    .order('position', { ascending:true });
+  if(error){
+    console.error(error);
+    toast('Failed to load plots: ' + error.message, true);
+    return;
+  }
+  state.blocks = data || [];
+  render();
+}
+
+/* ---------------------------------------------------------
+   Fractional positioning helpers
+   --------------------------------------------------------- */
+function midpoint(a, b){
+  if(a === undefined && b === undefined) return 0;
+  if(a === undefined) return b - 1;
+  if(b === undefined) return a + 1;
+  return (a + b) / 2;
+}
+
+/* ---------------------------------------------------------
+   Render
+   --------------------------------------------------------- */
+function render(){
+  const top = state.blocks.filter(b => b.side === 'top');
+  const bottom = state.blocks.filter(b => b.side === 'bottom');
+  renderRow(els.rowTop, top, 'top');
+  renderRow(els.rowBottom, bottom, 'bottom');
+
+  els.countTop.textContent = `${top.filter(b=>b.filled).length} / ${top.length}`;
+  els.countBottom.textContent = `${bottom.filter(b=>b.filled).length} / ${bottom.length}`;
+  els.rowATotal.textContent = `${top.length} plot${top.length===1?'':'s'}`;
+  els.rowBTotal.textContent = `${bottom.length} plot${bottom.length===1?'':'s'}`;
+}
+
+function renderRow(container, blocks, side){
+  container.innerHTML = '';
+  container.appendChild(makeGap(side, undefined, blocks[0]?.position));
+
+  blocks.forEach((b, i) => {
+    container.appendChild(makeBlock(b));
+    const nextPos = blocks[i+1]?.position;
+    container.appendChild(makeGap(side, b.position, nextPos));
+  });
+}
+
+function makeGap(side, prevPos, nextPos){
+  const gap = document.createElement('div');
+  gap.className = 'gap';
+  gap.dataset.side = side;
+  gap.dataset.prev = prevPos === undefined ? '' : prevPos;
+  gap.dataset.next = nextPos === undefined ? '' : nextPos;
+  const plus = document.createElement('span');
+  plus.className = 'plus';
+  plus.textContent = '+';
+  gap.appendChild(plus);
+
+  gap.addEventListener('click', () => createEmptyBlock(side, prevPos, nextPos));
+
+  gap.addEventListener('dragover', (e) => { e.preventDefault(); gap.classList.add('drag-over'); });
+  gap.addEventListener('dragleave', () => gap.classList.remove('drag-over'));
+  gap.addEventListener('drop', (e) => {
+    e.preventDefault();
+    gap.classList.remove('drag-over');
+    const id = e.dataTransfer.getData('text/plain') || state.dragId;
+    if(id) moveBlock(id, side, prevPos, nextPos);
+  });
+  return gap;
+}
+
+function makeBlock(b){
+  const wrap = document.createElement('div');
+  wrap.className = 'block-wrap';
+  wrap.draggable = true;
+  wrap.dataset.id = b.id;
+
+  wrap.addEventListener('dragstart', (e) => {
+    state.dragId = b.id;
+    e.dataTransfer.setData('text/plain', b.id);
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  wrap.addEventListener('dragend', () => { state.dragId = null; });
+
+  const block = document.createElement('div');
+  block.className = 'block ' + (b.filled ? 'filled' : 'empty');
+
+  if(b.filled){
+    if(b.asking_price){
+      const s = document.createElement('span');
+      s.className = 'stamp for-sale';
+      s.textContent = 'FOR SALE';
+      block.appendChild(s);
+    } else if(b.rent){
+      const s = document.createElement('span');
+      s.className = 'stamp for-rent';
+      s.textContent = 'FOR RENT';
+      block.appendChild(s);
+    } else if(b.tenant){
+      const s = document.createElement('span');
+      s.className = 'stamp occupied';
+      s.textContent = 'OCCUPIED';
+      block.appendChild(s);
+    }
+    const label = document.createElement('div');
+    label.className = 'plot-label';
+    label.textContent = b.label || 'Untitled plot';
+    block.appendChild(label);
+    if(b.tenant){
+      const ten = document.createElement('div');
+      ten.className = 'plot-tenant';
+      ten.textContent = b.tenant;
+      block.appendChild(ten);
+    }
+  } else {
+    const plus = document.createElement('div');
+    plus.className = 'plot-plus';
+    plus.textContent = '+';
+    block.appendChild(plus);
+  }
+
+  block.addEventListener('click', () => {
+    if(state.dragId) return;
+    openModal(b);
+  });
+
+  const del = document.createElement('div');
+  del.className = 'del-btn';
+  del.textContent = '✕';
+  del.title = 'Delete this slot';
+  del.addEventListener('click', (e) => {
+    e.stopPropagation();
+    deleteBlock(b.id);
+  });
+
+  wrap.appendChild(block);
+  wrap.appendChild(del);
+  return wrap;
+}
+
+/* ---------------------------------------------------------
+   CRUD actions
+   --------------------------------------------------------- */
+async function createEmptyBlock(side, prevPos, nextPos){
+  if(!state.client) return openSetup();
+  const position = midpoint(prevPos, nextPos);
+  const { error } = await state.client.from('plaza_blocks').insert({
+    side, position, filled:false
+  });
+  if(error){ toast('Could not add slot: ' + error.message, true); return; }
+  toast('Empty slot added');
+  await loadBlocks();
+}
+
+async function moveBlock(id, side, prevPos, nextPos){
+  if(!state.client) return;
+  const position = midpoint(prevPos, nextPos);
+  const { error } = await state.client.from('plaza_blocks')
+    .update({ side, position, updated_at: new Date().toISOString() })
+    .eq('id', id);
+  if(error){ toast('Could not move block: ' + error.message, true); return; }
+  await loadBlocks();
+}
+
+async function deleteBlock(id){
+  if(!state.client) return;
+  if(!confirm('Delete this slot permanently? This cannot be undone.')) return;
+  const { error } = await state.client.from('plaza_blocks').delete().eq('id', id);
+  if(error){ toast('Could not delete: ' + error.message, true); return; }
+  toast('Slot deleted');
+  closeModal();
+  await loadBlocks();
+}
+
+async function saveBlock(){
+  if(!state.activeId) return;
+  const payload = {};
+  FIELD_IDS.forEach(f => {
+    payload[f] = document.getElementById('f_' + f).value.trim() || null;
+  });
+  const photosRaw = document.getElementById('f_photos').value.trim();
+  payload.photos = photosRaw ? photosRaw.split('\n').map(s=>s.trim()).filter(Boolean) : [];
+  payload.filled = true;
+  payload.updated_at = new Date().toISOString();
+
+  const { error } = await state.client.from('plaza_blocks').update(payload).eq('id', state.activeId);
+  if(error){ toast('Could not save: ' + error.message, true); return; }
+  toast('Plot saved');
+  closeModal();
+  await loadBlocks();
+}
+
+async function clearBlock(){
+  if(!state.activeId) return;
+  if(!confirm('Clear all details and mark this slot as empty?')) return;
+  const empty = { filled:false, label:null, plot_size:null, covered_area:null, value:null,
+    asking_price:null, rent:null, floors:null, tenant:null, notes:null, photos:[],
+    updated_at: new Date().toISOString() };
+  const { error } = await state.client.from('plaza_blocks').update(empty).eq('id', state.activeId);
+  if(error){ toast('Could not update: ' + error.message, true); return; }
+  toast('Slot emptied');
+  closeModal();
+  await loadBlocks();
+}
+
+/* ---------------------------------------------------------
+   Modal
+   --------------------------------------------------------- */
+function openModal(block){
+  state.activeId = block.id;
+  els.modalTitle.textContent = block.filled ? (block.label || 'Plot details') : 'Add plot details';
+  els.modalSub.textContent = `${block.side === 'top' ? 'Row A · Top' : 'Row B · Bottom'} frontage`;
+  FIELD_IDS.forEach(f => { document.getElementById('f_' + f).value = block[f] || ''; });
+  document.getElementById('f_photos').value = (block.photos || []).join('\n');
+  renderPhotoPreview(block.photos || []);
+  document.getElementById('f_photos').oninput = (e) => {
+    renderPhotoPreview(e.target.value.split('\n').map(s=>s.trim()).filter(Boolean));
+  };
+  document.getElementById('clearBlockBtn').style.display = block.filled ? 'inline-block' : 'none';
+  els.modalOverlay.classList.add('open');
+}
+
+function renderPhotoPreview(urls){
+  els.photoPreview.innerHTML = '';
+  urls.slice(0,8).forEach(u => {
+    const img = document.createElement('img');
+    img.src = u;
+    img.onerror = () => { img.style.display = 'none'; };
+    els.photoPreview.appendChild(img);
+  });
+}
+
+function closeModal(){
+  els.modalOverlay.classList.remove('open');
+  state.activeId = null;
+}
+
+document.getElementById('modalClose').addEventListener('click', closeModal);
+els.modalOverlay.addEventListener('click', (e) => { if(e.target === els.modalOverlay) closeModal(); });
+document.getElementById('saveBlockBtn').addEventListener('click', saveBlock);
+document.getElementById('deleteBlockBtn').addEventListener('click', () => deleteBlock(state.activeId));
+document.getElementById('clearBlockBtn').addEventListener('click', clearBlock);
+
+/* ---------------------------------------------------------
+   Setup overlay
+   --------------------------------------------------------- */
+function openSetup(){
+  document.getElementById('cfgUrl').value = isConfigured() ? CONFIG.SUPABASE_URL : '';
+  document.getElementById('cfgKey').value = isConfigured() ? CONFIG.SUPABASE_ANON_KEY : '';
+  els.setupOverlay.classList.add('open');
+}
+function closeSetup(){ els.setupOverlay.classList.remove('open'); }
+
+document.getElementById('openSetupBtn').addEventListener('click', openSetup);
+document.getElementById('setupCancelBtn').addEventListener('click', () => {
+  if(isConfigured()) closeSetup();
+});
+document.getElementById('setupConnectBtn').addEventListener('click', async () => {
+  const url = document.getElementById('cfgUrl').value.trim();
+  const key = document.getElementById('cfgKey').value.trim();
+  if(!url || !key){ toast('Enter both the URL and the anon key.', true); return; }
+  CONFIG.SUPABASE_URL = url;
+  CONFIG.SUPABASE_ANON_KEY = key;
+  closeSetup();
+  await initSupabase();
+});
+
+/* ---------------------------------------------------------
+   Boot
+   --------------------------------------------------------- */
+initSupabase();
+</script>
+</body>
+</html>
